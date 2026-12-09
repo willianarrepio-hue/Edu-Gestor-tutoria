@@ -1,0 +1,512 @@
+import React, { useState } from 'react';
+import { collection, query, where, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { useCollection } from 'react-firebase-hooks/firestore';
+import { db, auth, isMasterUser, isProfessorDomain, handleFirestoreError, OperationType } from '../lib/firebase';
+import { Student } from '../types';
+import { User, ChevronRight, Plus, Search, Printer, Zap, Download, History, Shield, Check, X, Users, Settings } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { QRCodeSVG } from 'qrcode.react';
+import { cn } from '../lib/utils';
+import { format } from 'date-fns';
+
+interface StudentListProps {
+  onSelectStudent: (student: Student) => void;
+  onAddStudent: () => void;
+  selectedId?: string;
+}
+
+export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onAddStudent, selectedId }) => {
+  const [searchTerm, setSearchTerm] = React.useState('');
+  const [emailSearch, setEmailSearch] = React.useState('');
+  const [activeTab, setActiveTab] = useState<'students' | 'access'>('students');
+  const isMaster = isMasterUser(auth.currentUser?.email);
+  const isProf = isProfessorDomain(auth.currentUser?.email);
+
+  const studentsQuery = auth.currentUser
+    ? query(collection(db, 'students'), orderBy('name', 'asc'))
+    : null;
+
+  const accessQuery = query(collection(db, 'user_access'), orderBy('requestedAt', 'desc'));
+
+  const [value, loading, error] = useCollection(studentsQuery);
+  const [accessValue, accessLoading, accessError] = useCollection(isMaster && auth.currentUser ? accessQuery : null);
+
+  React.useEffect(() => {
+    if (error) {
+      handleFirestoreError(error, OperationType.LIST, 'students');
+    }
+    if (accessError) {
+      handleFirestoreError(accessError, OperationType.LIST, 'user_access');
+    }
+  }, [error, accessError]);
+
+  const students = value?.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student)) || [];
+  const accessRequests = accessValue?.docs.map(doc => ({ id: doc.id, ...doc.data() })) || [];
+
+  // Filter students based on role and associated professor emails
+  const userEmail = auth.currentUser?.email?.trim().toLowerCase();
+  const visibleStudents = React.useMemo(() => {
+    if (!auth.currentUser) return [];
+    
+    return students.filter(student => {
+      // Check if they are the tutor
+      const isTutor = student.tutorId === auth.currentUser?.uid || 
+                      (student.tutorContact && student.tutorContact.trim().toLowerCase() === userEmail);
+      
+      // Check if they are in the approvedProfessors list
+      const isApproved = student.approvedProfessors?.some(
+        email => email.trim().toLowerCase() === userEmail
+      ) || false;
+      
+      return isTutor || isApproved;
+    });
+  }, [students, userEmail]);
+  
+  const pendingRequestsCount = accessRequests.filter((r: any) => r.status === 'pending').length;
+
+  const formatDisplayName = (fullName: string) => {
+    if (!fullName) return '';
+    const parts = fullName.trim().split(/\s+/);
+    if (parts.length <= 1) return parts[0];
+    const firstName = parts[0];
+    const initials = parts.slice(1).map(p => p.charAt(0).toUpperCase() + '.').join(' ');
+    return `${firstName} ${initials}`;
+  };
+
+  const filteredStudents = visibleStudents.filter(s => 
+    (s.isActive !== false) && (
+      (s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+       s.class.toLowerCase().includes(searchTerm.toLowerCase())) &&
+      (emailSearch === '' || (s.parentEmails && s.parentEmails.some(e => e.toLowerCase().includes(emailSearch.toLowerCase()))))
+    )
+  );
+
+  const handleApprove = async (userId: string) => {
+    try {
+      await updateDoc(doc(db, 'user_access', userId), { status: 'approved' });
+    } catch (e) {
+      alert('Erro ao aprovar.');
+    }
+  };
+
+  const handleReject = async (userId: string) => {
+    try {
+      await updateDoc(doc(db, 'user_access', userId), { status: 'rejected' });
+    } catch (e) {
+      alert('Erro ao rejeitar.');
+    }
+  };
+
+  const handleDeleteRequest = async (userId: string) => {
+    if (!confirm('Deseja excluir este registro?')) return;
+    try {
+      await deleteDoc(doc(db, 'user_access', userId));
+    } catch (e) {
+      alert('Erro ao excluir.');
+    }
+  };
+
+  const isRecentAccess = (lastAccess?: string) => {
+    if (!lastAccess) return false;
+    const accessDate = new Date(lastAccess);
+    const now = new Date();
+    const diff = now.getTime() - accessDate.getTime();
+    return diff < 24 * 60 * 60 * 1000; // Last 24 hours
+  };
+
+  const handlePrintCardsInNewTab = () => {
+    const printElement = document.getElementById('print-all-container');
+    if (!printElement) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Pop-up bloqueado! Por favor, autorize pop-ups para imprimir os cartões.');
+      return;
+    }
+
+    const content = printElement.innerHTML;
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(s => s.outerHTML)
+      .join('\n');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+        <head>
+          <title>Cartões de Acesso - EduManage</title>
+          <meta charset="UTF-8">
+          ${styles}
+          <style>
+            @media print {
+              @page { margin: 10mm; size: auto; }
+              body { background: white !important; margin: 0; padding: 0; }
+              .no-print { display: none !important; }
+              .break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
+              * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            }
+            body { 
+              background: #f8fafc; 
+              margin: 0; 
+              display: flex; 
+              flex-direction: column;
+              align-items: center;
+              padding: 40px 0;
+              font-family: system-ui, -apple-system, sans-serif;
+            }
+            #print-wrapper {
+              background: white;
+              width: 210mm;
+              padding: 15mm;
+              box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+              border-radius: 12px;
+            }
+            .print-btn {
+              position: fixed;
+              top: 20px;
+              right: 20px;
+              background: #2563eb;
+              color: white;
+              border: none;
+              padding: 12px 24px;
+              border-radius: 9999px;
+              font-weight: 800;
+              cursor: pointer;
+              box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+              z-index: 100;
+              display: flex;
+              align-items: center;
+              gap: 8px;
+            }
+          </style>
+        </head>
+        <body>
+          <button class="print-btn no-print" onclick="window.print()">
+            🖨️ IMPRIMIR TODOS (CTRL+P)
+          </button>
+          <div id="print-wrapper">
+            ${content}
+          </div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
+  const createMockData = async () => {
+    if (!auth.currentUser) return;
+    const names = ['Ana Silva', 'Bruno Carvalho', 'Clara Oliveira'];
+    const classes = ['3º Ano A', '2º Ano B', '1º Ano C'];
+    
+    try {
+      const { addDoc, collection } = await import('firebase/firestore');
+      for (let i = 0; i < 3; i++) {
+        await addDoc(collection(db, 'students'), {
+          name: names[i],
+          class: classes[i],
+          tutorId: auth.currentUser.uid,
+          tutorName: auth.currentUser.displayName || 'Tutor Exemplo',
+          tutorContact: auth.currentUser.email || 'contato@exemplo.com',
+          phone: '(11) 99999-9999',
+          address: 'Rua Exemplo, 123',
+          birthDate: '2010-01-01',
+          updatedAt: new Date().toISOString(),
+          visionOfFuture: { dreams: ['Concluir o ensino médio'], lifeProject: ['Engenharia'] },
+          family: { fatherName: 'Pai Exemplo', motherName: 'Mãe Exemplo' }
+        });
+      }
+    } catch (e) {
+      console.error("Erro ao gerar dados:", e);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-8">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden min-h-0 print:overflow-visible print:h-auto" id="student-list-container">
+      {/* Tabs for Master */}
+      {isMaster && (
+        <div className="flex border-b border-slate-100 bg-slate-50/50 p-1 shrink-0">
+          <button 
+            onClick={() => setActiveTab('students')}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-2 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all",
+              activeTab === 'students' ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-200" : "text-slate-400 hover:text-slate-600"
+            )}
+          >
+            <User size={14} /> Tutorados
+          </button>
+          <button 
+            onClick={() => setActiveTab('access')}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-2 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all relative",
+              activeTab === 'access' ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-200" : "text-slate-400 hover:text-slate-600"
+            )}
+          >
+            <Shield size={14} /> Acessos
+            {pendingRequestsCount > 0 && (
+              <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[8px] text-white">
+                {pendingRequestsCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'students' ? (
+        <>
+          <div className="p-4 print:hidden shrink-0">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                {isMaster ? 'Meus Estudantes' : 'Meus Tutorados'}
+              </h2>
+              {isMaster && (
+                <div className="flex gap-2">
+                  <button 
+                    id="btn-mass-print"
+                    type="button"
+                    onClick={handlePrintCardsInNewTab}
+                    className="flex items-center gap-2 px-3 py-2 bg-slate-100 hover:bg-white text-slate-600 hover:text-blue-600 border border-slate-200 rounded-xl shadow-sm transition-all active:scale-95 group font-bold"
+                    title="Imprimir todos os cartões de acesso"
+                  >
+                    <Printer size={16} className="group-hover:scale-110 transition-transform" />
+                    <span className="text-xs">Imprimir Cartões</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="space-y-3 mb-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500" size={14} />
+                <input
+                  type="text"
+                  placeholder="BUSCAR POR E-MAIL CADASTRADO..."
+                  className="w-full rounded-xl border border-blue-100 bg-blue-50/50 py-3 pl-9 pr-4 text-[9px] uppercase font-black tracking-widest outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-100 placeholder:text-blue-300"
+                  value={emailSearch}
+                  onChange={(e) => setEmailSearch(e.target.value)}
+                />
+              </div>
+
+              <div className="relative">
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 px-3 text-sm font-bold text-slate-700 outline-none transition-all focus:border-blue-300 focus:ring-4 focus:ring-blue-100 appearance-none cursor-pointer"
+                  value={selectedId || ''}
+                  onChange={(e) => {
+                    const student = visibleStudents.find(s => s.id === e.target.value);
+                    if (student) onSelectStudent(student);
+                  }}
+                >
+                  <option value="" disabled>Selecionar Estudante...</option>
+                  {visibleStudents.sort((a, b) => a.name.localeCompare(b.name)).map(s => (
+                    <option key={s.id} value={s.id}>
+                      {formatDisplayName(s.name)} ({s.class})
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                  <ChevronRight size={16} className="rotate-90" />
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={onAddStudent}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.98]"
+            >
+              <Plus size={18} />
+              Novo Estudante
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-2 scroll-smooth">
+            {filteredStudents.length === 0 ? (
+              <div className="py-12 px-4 text-center">
+                <p className="text-xs font-medium text-slate-400 mb-4">Nenhum aluno encontrado</p>
+                {isMaster && (
+                  <button 
+                    onClick={createMockData}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors border border-blue-100"
+                  >
+                    Gerar 3 Alunos de Exemplo para Teste
+                  </button>
+                )}
+              </div>
+            ) : (
+              filteredStudents.map((student) => (
+                <div
+                  key={student.id}
+                  onClick={() => onSelectStudent(student)}
+                  className={cn(
+                    "group mb-1 flex cursor-pointer items-center gap-3 rounded-md p-3 transition-all",
+                    selectedId === student.id 
+                      ? "bg-blue-50 border-l-4 border-blue-600" 
+                      : "hover:bg-slate-50 border-l-4 border-transparent"
+                  )}
+                >
+                  <div className={cn(
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
+                    selectedId === student.id ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-400 group-hover:bg-slate-200"
+                  )}>
+                    {student.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <div className="flex items-center gap-2">
+                      <h3 className={cn(
+                        "truncate text-sm font-semibold",
+                        selectedId === student.id ? "text-blue-900" : "text-slate-700"
+                      )}>{formatDisplayName(student.name)}</h3>
+                      {isRecentAccess(student.lastFamilyAccess) && (
+                        <div className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" title="Acesso recente da família" />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{student.class}</p>
+                      {student.lastFamilyAccess && (
+                        <p className="text-[8px] font-black text-blue-600/50 uppercase">
+                          Portal: {format(new Date(student.lastFamilyAccess), "dd/MM")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <ChevronRight className={cn(
+                    "size-4 transition-colors",
+                    selectedId === student.id ? "text-blue-500" : "text-slate-200 group-hover:text-slate-400"
+                  )} />
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="p-4 bg-slate-50/30 border-b border-slate-100 shrink-0">
+             <h2 className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+               <Shield size={16} className="text-blue-600" /> Solicitações de Acesso
+             </h2>
+             <p className="text-[10px] text-slate-400 font-bold uppercase mt-1">Gerencie quem pode acessar o sistema</p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {accessRequests.length === 0 ? (
+              <div className="py-20 text-center opacity-20">
+                <Users size={48} className="mx-auto mb-4" />
+                <p className="text-xs font-black uppercase tracking-widest">Nenhuma solicitação</p>
+              </div>
+            ) : (
+              accessRequests.map((req: any) => (
+                <div key={req.id} className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3 relative group">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-[10px] font-black text-slate-800 uppercase leading-none">{req.name || 'Usuário'}</span>
+                        {req.status === 'pending' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
+                      </div>
+                      <p className="text-[10px] font-bold text-slate-400 truncate max-w-[150px]">{req.email}</p>
+                    </div>
+                    <div className={cn(
+                      "px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-tighter",
+                      req.status === 'approved' ? "bg-emerald-50 text-emerald-600" :
+                      req.status === 'rejected' ? "bg-red-50 text-red-600" :
+                      "bg-amber-50 text-amber-600"
+                    )}>
+                      {req.status === 'approved' ? 'Aprovado' : req.status === 'rejected' ? 'Rejeitado' : 'Pendente'}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    {req.status !== 'approved' && (
+                      <button 
+                        onClick={() => handleApprove(req.id)}
+                        className="flex-1 py-1.5 bg-emerald-500 text-white rounded-lg text-[9px] font-black uppercase hover:bg-emerald-600 transition-colors flex items-center justify-center gap-1"
+                      >
+                        <Check size={12} /> Aprovar
+                      </button>
+                    )}
+                    {req.status !== 'rejected' && (
+                      <button 
+                        onClick={() => handleReject(req.id)}
+                        className="flex-1 py-1.5 bg-red-50 text-red-500 border border-red-100 rounded-lg text-[9px] font-black uppercase hover:bg-red-500 hover:text-white transition-all flex items-center justify-center gap-1"
+                      >
+                        <X size={12} /> Rejeitar
+                      </button>
+                    )}
+                  </div>
+                  
+                  <button 
+                    onClick={() => handleDeleteRequest(req.id)}
+                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all p-1"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Print All View (Hidden in UI) */}
+      {isMaster && (
+        <div className="hidden print:block p-10 bg-white" id="print-all-container">
+          <div className="border-b-4 border-blue-600 pb-6 mb-10 flex justify-between items-end">
+            <div>
+              <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tighter leading-none">Cartões de Acesso Familiar</h1>
+              <p className="text-sm font-bold text-slate-500 mt-2 uppercase tracking-widest">EduManage • Programa de Tutoria</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-black text-blue-600 uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full">{visibleStudents.length} Estudantes</p>
+            </div>
+          </div>
+          
+          <div className="space-y-8">
+            {visibleStudents.map((student) => {
+              const getShareUrl = () => {
+                let origin = window.location.origin;
+                if (origin.includes('-dev-')) origin = origin.replace('-dev-', '-pre-');
+                const path = window.location.pathname.replace(/\/+$/, '');
+                return `${origin}${path}/?family=${student.id}`;
+              };
+              const shareUrl = getShareUrl();
+              return (
+                <div key={student.id} className="border-[3px] border-slate-100 rounded-[2.5rem] p-10 break-inside-avoid bg-white shadow-sm ring-1 ring-slate-200/50">
+                  <div className="flex gap-12 items-center">
+                    <div className="flex-1 space-y-8">
+                       <div className="bg-slate-50/50 border border-slate-100 rounded-[1.5rem] p-8">
+                          <h4 className="text-xs font-black text-blue-700 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+                            <Zap size={16} fill="currentColor" /> O Programa de Tutoria
+                          </h4>
+                          <p className="text-sm font-bold text-slate-600 leading-relaxed text-justify opacity-80">
+                            O programa de tutoria é uma metodologia de acompanhamento personalizado, 
+                            onde o professor <span className="text-blue-700 font-black underline decoration-2 underline-offset-4 uppercase">{student.tutorName || 'seu tutor'}</span> orienta o aluno 
+                            em sua trajetória acadêmica e pessoal, focando em seu <span className="text-slate-900 font-black">Projeto de Vida</span>.
+                          </p>
+                        </div>
+                        <div className="border-l-[6px] border-blue-600 pl-8">
+                           <h2 className="text-4xl font-black text-slate-900 uppercase tracking-tight leading-tight">{student.name}</h2>
+                           <p className="text-xl font-bold text-slate-400 uppercase tracking-[0.3em] mt-2">Turma {student.class}</p>
+                        </div>
+                    </div>
+                    
+                    <div className="flex flex-col items-center gap-6 shrink-0 bg-blue-600 p-10 rounded-[2rem] text-white shadow-xl shadow-blue-200">
+                      <div className="p-4 bg-white rounded-2xl shadow-inner">
+                        <QRCodeSVG value={shareUrl} size={150} />
+                      </div>
+                      <div className="text-center space-y-1">
+                        <p className="text-[10px] font-black uppercase tracking-[0.25em]">Portal da Família</p>
+                        <p className="text-[8px] font-bold opacity-70 uppercase tracking-widest whitespace-nowrap">Aponte para o QR Code</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

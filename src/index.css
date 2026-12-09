@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .touch-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+  /* Barra de rolagem otimizada para celulares e telas touch */
+  .mobile-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #94a3b8 #f1f5f9;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+  .mobile-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .mobile-scrollbar::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 9999px;
+  }
+  .mobile-scrollbar::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+  }
+  .mobile-scrollbar::-webkit-scrollbar-thumb:hover,
+  .mobile-scrollbar::-webkit-scrollbar-thumb:active {
+    background: #2563eb;
+  }
+  html.dark .mobile-scrollbar {
+    scrollbar-color: #475569 #0f172a;
+  }
+  html.dark .mobile-scrollbar::-webkit-scrollbar-track {
+    background: #0f172a;
+  }
+  html.dark .mobile-scrollbar::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-color: #1e293b;
+  }
+  html.dark .mobile-scrollbar::-webkit-scrollbar-thumb:hover,
+  html.dark .mobile-scrollbar::-webkit-scrollbar-thumb:active {
+    background: #3b82f6;
+  }
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  .pt-safe {
+    padding-top: max(0px, env(safe-area-inset-top));
+  }
+}
+@layer base {
+  html, body {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: none;
+  }
+
+  :where(html.device-mobile) button,
+  :where(html.device-mobile) [role="button"],
+  :where(html.device-mobile) a {
+    touch-action: manipulation;
+  }
+
+  :where(html.device-mobile) input:not([type="checkbox"]):not([type="radio"]),
+  :where(html.device-mobile) select,
+  :where(html.device-mobile) textarea {
+    font-size: 16px;
+  }
+
+  @media print {
+    html, body {
+      height: auto !important;
+      overflow: visible !important;
+      background: white !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    #root {
+      height: auto !important;
+      overflow: visible !important;
+      display: block !important;
+    }
+
+    .break-inside-avoid {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    .break-before-page {
+      break-before: page !important;
+      page-break-before: always !important;
+    }
+
+    .page-break-inside-avoid {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    /* Rule for Mass Print */
+    html.printing-all #student-detail-root,
+    html.printing-all #app-main,
+    html.printing-all #app-sidebar nav,
+    html.printing-all #app-sidebar .print\:hidden,
+    html.printing-all #app-sidebar > div:not([id="student-list-container"]) {
+      display: none !important;
+    }
+
+    html.printing-all #app-sidebar {
+      width: 100% !important;
+      max-width: none !important;
+      border: none !important;
+      height: auto !important;
+      overflow: visible !important;
+      display: block !important;
+    }
+
+    /* Rule for Individual Student Print */
+    html.printing-student #app-sidebar {
+      display: none !important;
+    }
+
+    html.printing-student #app-main {
+      width: 100% !important;
+      max-width: none !important;
+    }
+
+    /* Fallback: If no class is set, hide sidebar to avoid messy overlapping prints */
+    html:not(.printing-all):not(.printing-student) #app-sidebar {
+       display: none !important;
+    }
+    html:not(.printing-all):not(.printing-student) #app-main {
+       width: 100% !important;
+    }
+  }
+}

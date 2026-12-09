@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="EduManage" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>Gestor de Tutoria Escolar</title>
+    <meta name="description" content="Sistema de gestão de tutoria individual e acompanhamento acadêmico com suporte off-line e sincronização automática." />
+    <meta property="og:title" content="Gestor de Tutoria Escolar" />
+    <meta property="og:description" content="Sistema de gestão de tutoria individual e acompanhamento acadêmico com suporte off-line e sincronização automática." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function() {
+        try {
+          var mode = localStorage.getItem('edumanage_theme_mode') || 'system';
+          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#020617');
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <div style="padding: 20px; text-align: center; font-family: sans-serif;">
+        <h1 style="color: #2563eb;">EduManage - Acesso Restrito</h1>
+        <p>Este sistema requer JavaScript para funcionar. Por favor, habilite o JavaScript em seu navegador.</p>
+      </div>
+    </noscript>
+    
+    <!-- Browser Compatibility Guard -->
+    <script>
+      (function() {
+        try {
+          if (!window.localStorage || !window.fetch || !window.Promise) {
+            throw new Error('Incompatible Browser');
+          }
+          // Test modern JS (ES6 features)
+          var test = { a: 1 };
+          var test2 = Object.assign({}, test);
+          if (typeof Array.prototype.includes !== 'function') throw new Error('Polyfill missing');
+        } catch (e) {
+          document.body.innerHTML = '<div style="padding: 40px 20px; text-align: center; font-family: sans-serif; background: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center;">' +
+            '<div style="max-width: 400px; width: 100%; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05);">' +
+            '<h1 style="color: #ef4444; font-size: 24px; margin-bottom: 20px;">Navegador incompatível</h1>' +
+            '<p style="color: #64748b; line-height: 1.6; font-size: 14px;">Identificamos que seu navegador (possivelmente o Internet Explorer ou uma versão antiga do Safari) não suporta as tecnologias modernas deste portal.</p>' +
+            '<p style="color: #2563eb; font-weight: bold; margin-top: 20px; font-size: 14px;">Recomendamos usar o Google Chrome, Microsoft Edge ou atualizar seu iOS.</p>' +
+            '<button onclick="window.location.reload()" style="margin-top: 20px; width: 100%; background: #2563eb; color: white; border: none; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold;">Tentar Novamente</button>' +
+            '</div></div>';
+        }
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

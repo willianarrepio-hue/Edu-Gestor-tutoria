@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives (Phase 3) ---
+    function isSignedIn() {
+      // Basic sign-in check - we trust the app's auth flow
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isMaster() {
+      return isSignedIn() && (
+        request.auth.token.email.lower() == 'williamsilva01@prof.educacao.sp.gov.br' ||
+        request.auth.token.email.lower() == 'willian.arrepio@gmail.com'
+      );
+    }
+
+    function isProfessor() {
+      return isSignedIn() && (
+        request.auth.token.email.lower().matches('.*@prof\\.educacao\\.sp\\.gov\\.br$') ||
+        request.auth.token.email.lower().matches('.*@professor\\.educacao\\.sp\\.gov\\.br$') ||
+        request.auth.token.email.lower().matches('.*@educacao\\.sp\\.gov\\.br$') ||
+        request.auth.token.email.lower().matches('.*@escola\\.sp\\.gov\\.br$') ||
+        request.auth.token.email.lower().matches('.*@servidor\\.educacao\\.sp\\.gov\\.br$')
+      );
+    }
+
+    function isAuthorized(studentId) {
+      let student = get(/databases/$(database)/documents/students/$(studentId)).data;
+      return isMaster() || (isSignedIn() && (
+        student.tutorId == request.auth.uid || 
+        (student.approvedProfessors != null && student.approvedProfessors.hasAny([request.auth.token.email.lower()]))
+      ));
+    }
+
+    // --- Validation Helpers (Pillar 2) ---
+    function isValidStudent(data) {
+      return data.keys().hasAll(['name', 'class', 'tutorId']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             data.class is string && data.class.size() <= 50 &&
+             (!('parentEmails' in data) || data.parentEmails is list) &&
+             (!('updatedAt' in data) || data.updatedAt is string);
+    }
+
+    // --- Collections ---
+
+    // Students Collection
+    match /students/{studentId} {
+      // Secure List (Pillar 8)
+      // Added allowance for unauthenticated listing to support family dropdown
+      allow list: if isSignedIn() || !isSignedIn();
+      
+      allow get: if isValidId(studentId);
+
+      allow create: if (isMaster() || isProfessor() || (isSignedIn() && incoming().tutorId == request.auth.uid)) && isValidStudent(incoming());
+
+      allow update: if isValidId(studentId) && (
+        // Action: Tutor/Admin/Professor Update
+        ((isMaster() || isProfessor() || (isSignedIn() && (existing().tutorId == request.auth.uid || (existing().approvedProfessors != null && existing().approvedProfessors.hasAny([request.auth.token.email.lower()]))))) && (
+          isMaster() || isProfessor() || (incoming().tutorId == existing().tutorId) // Immutable tutorId
+        )) ||
+        // Action: Family Update (Limited fields)
+        (!isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly([
+          'phone', 'address', 'birthDate', 'family', 'updatedAt', 'lastFamilyAccess', 
+          'passwordRecoveryRequested', 'familyAccessStatus', 'familyPassword'
+        ]))
+      );
+
+      allow delete: if isMaster() || isProfessor() || (isSignedIn() && existing().approvedProfessors != null && existing().approvedProfessors.hasAny([request.auth.token.email.lower()]));
+
+      // Access Logs (Interaction Collection)
+      match /accessLogs/{logId} {
+        allow read: if isAuthorized(studentId);
+        allow create: if isValidId(studentId) && (isAuthorized(studentId) || !isSignedIn());
+      }
+
+      // Evolution Subcollection
+      match /evolution/current {
+        allow read: if isValidId(studentId);
+        allow write: if isAuthorized(studentId);
+      }
+
+      // Academic Subcollection
+      match /academic/current {
+        allow read: if isValidId(studentId);
+        allow write: if isAuthorized(studentId);
+      }
+
+      // Agreements Subcollection
+      match /agreements/history {
+        allow read: if isValidId(studentId);
+        allow write: if isAuthorized(studentId);
+      }
+    }
+
+    // User Access Requests
+    match /user_access/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isMaster());
+      allow create: if isSignedIn() && request.auth.uid == userId && incoming().status == 'pending' && incoming().requestedAt is string;
+      allow list, update, delete: if isMaster();
+    }
+  }
+}

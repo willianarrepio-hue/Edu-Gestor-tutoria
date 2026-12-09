@@ -1,0 +1,8 @@
+{
+  "name": "Gestor de Tutoria Escolar",
+  "description": "Sistema de gestão de tutoria individual e acompanhamento acadêmico focado em mobilidade e facilidade de uso para tutores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

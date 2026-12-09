@@ -1,0 +1,211 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasEmail() {
+      return isSignedIn() && request.auth.token.email != null;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(emailId) {
+      return emailId is string && emailId.size() >= 3 && emailId.size() <= 200 && emailId.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Master manages only non-student administrative collections (global_coordinators & user_access).
+    // Master has ZERO cross-tutor access to students, schedules, or collective_tutoring.
+    function isMaster() {
+      return hasEmail() && (
+        userEmailLower() == 'williamsilva01@prof.educacao.sp.gov.br' ||
+        userEmailLower() == 'willian.arrepio@gmail.com'
+      );
+    }
+
+    // Vice-Principals & Coordinators: sole global read-only exception across students & tutoring records.
+    function isGlobalCoordinator() {
+      return hasEmail() && exists(/databases/$(database)/documents/global_coordinators/$(userEmailLower()));
+    }
+
+    // Single-document ownership check (supports case-insensitive legacy records)
+    function isDirectStudentEditor(student) {
+      return isSignedIn() && (
+        (student.tutorId != null && student.tutorId == request.auth.uid) ||
+        (hasEmail() && (
+          (student.createdBy != null && student.createdBy.lower() == userEmailLower()) ||
+          (student.tutorContact != null && student.tutorContact.lower() == userEmailLower()) ||
+          (student.approvedProfessors != null && student.approvedProfessors.hasAny([userEmailLower()]))
+        ))
+      );
+    }
+
+    function isAuthorizedStudentOwner(studentId) {
+      let student = get(/databases/$(database)/documents/students/$(studentId)).data;
+      return isDirectStudentEditor(student);
+    }
+
+    function isValidStudentUpdate(data) {
+      return data.keys().hasAll(['name', 'class']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             data.class is string && data.class.size() <= 50;
+    }
+
+    // --- Validation Helpers ---
+    function isValidStudent(data) {
+      return data.keys().hasAll(['name', 'class', 'tutorId']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             data.class is string && data.class.size() <= 50 &&
+             data.tutorId is string && data.tutorId.size() > 0 && data.tutorId.size() <= 128;
+    }
+
+    function isValidGlobalCoordinator(data, coordEmail) {
+      return data.keys().hasAll(['email', 'name', 'role', 'addedBy', 'createdAt']) &&
+             data.keys().hasOnly(['email', 'name', 'role', 'addedBy', 'createdAt']) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 && data.email == coordEmail &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 150 &&
+             data.role in ['vice_diretor', 'coordenador'] &&
+             data.addedBy is string && data.addedBy.size() > 0 && data.addedBy.size() <= 200 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    function isValidUserAccessCreate(data) {
+      return data.keys().hasAll(['email', 'name', 'status', 'requestedAt']) &&
+             data.keys().hasOnly(['email', 'name', 'status', 'requestedAt']) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.status == 'pending' &&
+             data.requestedAt is string && data.requestedAt.size() > 0 && data.requestedAt.size() <= 64;
+    }
+
+    function isValidEmailSettings(data) {
+      return data.keys().hasAll(['webhookUrl', 'updatedAt']) &&
+             data.keys().hasOnly(['webhookUrl', 'updatedAt']) &&
+             data.webhookUrl is string && data.webhookUrl.size() <= 500 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    // --- Collections ---
+
+    // Global Coordinators (Vice-Principals and Coordinators with global read-only access)
+    match /global_coordinators/{coordEmail} {
+      allow get: if isSignedIn() && isValidEmailId(coordEmail) && (isMaster() || (hasEmail() && userEmailLower() == coordEmail));
+      allow list: if isMaster();
+      allow create, update: if isMaster() && isValidEmailId(coordEmail) && isValidGlobalCoordinator(incoming(), coordEmail);
+      allow delete: if isMaster() && isValidEmailId(coordEmail);
+    }
+
+    // Students Collection (Strict isolation: only owning/approved tutor, or read-only Global Coordinators, or unauthenticated Family Portal)
+    match /students/{studentId} {
+      allow list: if isGlobalCoordinator() || !isSignedIn() || (
+        isSignedIn() && (
+          resource.data.tutorId == request.auth.uid ||
+          (hasEmail() && (
+            resource.data.createdBy == userEmailLower() ||
+            resource.data.tutorContact == userEmailLower() ||
+            userEmailLower() in resource.data.approvedProfessors
+          ))
+        )
+      );
+
+      allow get: if isValidId(studentId) && (
+        !isSignedIn() ||
+        isGlobalCoordinator() ||
+        isDirectStudentEditor(existing())
+      );
+
+      allow create: if isValidId(studentId) &&
+        isSignedIn() &&
+        !isGlobalCoordinator() &&
+        incoming().tutorId == request.auth.uid &&
+        isValidStudent(incoming());
+
+      allow update: if isValidId(studentId) && (
+        // Owning / approved non-coordinator tutor update (tutorId immutable)
+        (!isGlobalCoordinator() && isDirectStudentEditor(existing()) && (!('tutorId' in existing()) || incoming().tutorId == existing().tutorId) && isValidStudentUpdate(incoming())) ||
+        // Unauthenticated Family Portal Update (strictly limited contact/password fields)
+        (!isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly([
+          'phone', 'address', 'birthDate', 'family', 'updatedAt', 'lastFamilyAccess',
+          'passwordRecoveryRequested', 'familyAccessStatus', 'familyPassword'
+        ]))
+      );
+
+      allow delete: if isValidId(studentId) && !isGlobalCoordinator() && isDirectStudentEditor(existing());
+
+      // Access Logs
+      match /accessLogs/{logId} {
+        allow read: if isValidId(studentId) && (isGlobalCoordinator() || isAuthorizedStudentOwner(studentId));
+        allow create: if isValidId(studentId) && isValidId(logId) && (!isSignedIn() || isAuthorizedStudentOwner(studentId));
+      }
+
+      // Evolution Subcollection
+      match /evolution/current {
+        allow read: if isValidId(studentId) && (!isSignedIn() || isGlobalCoordinator() || isAuthorizedStudentOwner(studentId));
+        allow write: if isValidId(studentId) && !isGlobalCoordinator() && isAuthorizedStudentOwner(studentId);
+      }
+
+      // Academic Subcollection
+      match /academic/current {
+        allow read: if isValidId(studentId) && (!isSignedIn() || isGlobalCoordinator() || isAuthorizedStudentOwner(studentId));
+        allow write: if isValidId(studentId) && !isGlobalCoordinator() && isAuthorizedStudentOwner(studentId);
+      }
+
+      // Agreements Subcollection
+      match /agreements/history {
+        allow read: if isValidId(studentId) && (!isSignedIn() || isGlobalCoordinator() || isAuthorizedStudentOwner(studentId));
+        allow write: if isValidId(studentId) && !isGlobalCoordinator() && isAuthorizedStudentOwner(studentId);
+      }
+    }
+
+    // User Access Requests (Master-only administration)
+    match /user_access/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isMaster());
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUserAccessCreate(incoming());
+      allow list, update, delete: if isMaster();
+    }
+
+    // Collective Tutoring Collection (Strict isolation by tutorEmail; Global Coordinators read-only)
+    match /collective_tutoring/{meetId} {
+      allow read: if isSignedIn() && (isGlobalCoordinator() || (hasEmail() && resource.data.tutorEmail == userEmailLower()));
+      allow create: if isSignedIn() && isValidId(meetId) && !isGlobalCoordinator() && hasEmail() && incoming().tutorEmail == userEmailLower();
+      allow update: if isSignedIn() && isValidId(meetId) && !isGlobalCoordinator() && hasEmail() && existing().tutorEmail == userEmailLower() && incoming().tutorEmail == existing().tutorEmail;
+      allow delete: if isSignedIn() && isValidId(meetId) && !isGlobalCoordinator() && hasEmail() && existing().tutorEmail == userEmailLower();
+    }
+
+    // Schedules Collection (Strict isolation by tutorId; Global Coordinators read-only; Family Portal unauthenticated read)
+    match /schedules/{scheduleId} {
+      allow read: if !isSignedIn() || isGlobalCoordinator() || (isSignedIn() && resource.data.tutorId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(scheduleId) && !isGlobalCoordinator() && incoming().tutorId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(scheduleId) && !isGlobalCoordinator() && existing().tutorId == request.auth.uid && incoming().tutorId == existing().tutorId;
+      allow delete: if isSignedIn() && isValidId(scheduleId) && !isGlobalCoordinator() && existing().tutorId == request.auth.uid;
+    }
+
+    // App Settings (email webhook configuration)
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'email_config';
+      allow create, update: if isSignedIn() && settingId == 'email_config' && !isGlobalCoordinator() && isValidEmailSettings(incoming());
+    }
+  }
+}

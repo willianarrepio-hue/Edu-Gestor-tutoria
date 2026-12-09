@@ -1,0 +1,247 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Basic profile information for a student.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nome do Aluno" },
+        "class": { "type": "string", "description": "Ano/Série/Turma" },
+        "tutorId": { "type": "string", "description": "ID do Tutor Responsável" },
+        "tutorName": { "type": "string", "description": "Nome do Tutor Responsável" },
+        "tutorContact": { "type": "string", "description": "Contato do Tutor (E-mail/Tel)" },
+        "createdBy": { "type": "string", "description": "E-mail do tutor criador" },
+        "approvedProfessors": { "type": "array", "items": { "type": "string" }, "description": "E-mails de professores autorizados" },
+        "academicYear": { "type": "number" },
+        "isArchived": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "birthDate": { "type": "string", "format": "date" },
+        "address": { "type": "string" },
+        "phone": { "type": "string", "description": "Celular do Estudante" },
+        "parentEmails": { "type": "array", "items": { "type": "string" }, "description": "E-mails para busca familiar" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastFamilyAccess": { "type": "string", "format": "date-time" },
+        "passwordRecoveryRequested": { "type": "boolean" },
+        "familyAccessStatus": { "type": "string" },
+        "family": {
+          "type": "object",
+          "properties": {
+            "fatherName": { "type": "string" },
+            "fatherPhone": { "type": "string" },
+            "motherName": { "type": "string" },
+            "motherPhone": { "type": "string" },
+            "siblings": { "type": "string" },
+            "otherRelatives": { "type": "string" },
+            "history": { "type": "string", "description": "Breve Histórico" },
+            "profile": { "type": "string", "description": "Perfil da Família" }
+          }
+        },
+        "visionOfFuture": {
+          "type": "object",
+          "properties": {
+            "dreams": { "type": "array", "items": { "type": "string" }, "description": "Sonhos (1 a 4)" },
+            "lifeProject": { "type": "array", "items": { "type": "string" }, "description": "Projeto de Vida (1 a 4)" }
+          }
+        },
+        "familyPassword": { "type": "string", "description": "Senha para acesso da família" }
+      },
+      "required": ["name", "class", "tutorId"]
+    },
+    "TutoringEvolution": {
+      "title": "Tutoring Evolution",
+      "description": "Advanced tutoring evolution data.",
+      "type": "object",
+      "properties": {
+        "preferences": { "type": "array", "items": { "type": "string" } },
+        "virtues": { "type": "array", "items": { "type": "string" } },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "positivePoints": { "type": "array", "items": { "type": "string" } },
+        "positiveActions": { "type": "array", "items": { "type": "string" } },
+        "fragilities": { "type": "array", "items": { "type": "string" } },
+        "attentionPoints": { "type": "array", "items": { "type": "string" } },
+        "attentionActions": { "type": "array", "items": { "type": "string" } },
+        "attentionDontDo": { "type": "array", "items": { "type": "string" } },
+        "agreementsToDo": { "type": "array", "items": { "type": "string" } },
+        "agreementsNotToDo": { "type": "array", "items": { "type": "string" } },
+        "schoolOccurrences": { "type": "array", "items": { "type": "string" } },
+        "academicPriorities": { "type": "array", "items": { "type": "string" } },
+        "academicAgreements": { "type": "array", "items": { "type": "string" } },
+        "protagonismPriorities": { "type": "array", "items": { "type": "string" } },
+        "protagonismAgreements": { "type": "array", "items": { "type": "string" } },
+        "educatorsAgreements": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AcademicTracking": {
+      "title": "Academic Tracking",
+      "description": "Academic goals and grades tracking.",
+      "type": "object",
+      "properties": {
+        "priorities": { "type": "string" },
+        "agreements": { "type": "string" },
+        "attendance": { "type": "number" },
+        "grades": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "q1": { "type": "number" },
+              "q2": { "type": "number" },
+              "q3": { "type": "number" },
+              "q4": { "type": "number" },
+              "final": { "type": "number" }
+            }
+          }
+        },
+        "achievements": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "weeklyRecords": {
+          "type": "object",
+          "description": "Histórico semanal de frequência escolar baseado no calendário SP"
+        },
+        "lastWeeklyCheckIn": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AgreementHistory": {
+      "title": "Agreement History",
+      "type": "object",
+      "properties": {
+        "list": {
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    },
+    "AccessLog": {
+      "title": "Access Log",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "userAgent": { "type": "string" }
+      }
+    },
+    "UserAccess": {
+      "title": "User Access Request",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "status": { "type": "string" },
+        "requestedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "TutoriaColetiva": {
+      "title": "Tutoria Coletiva",
+      "description": "Atendimento e registro de tutoria em grupo/coletiva",
+      "type": "object",
+      "properties": {
+        "tutorEmail": { "type": "string" },
+        "tutorName": { "type": "string" },
+        "tema": { "type": "string" },
+        "dataEncontro": { "type": "string" },
+        "numeroEncontro": { "type": "number" },
+        "alunosIds": { "type": "array", "items": { "type": "string" } },
+        "objetivoEncontro": { "type": "string" },
+        "observacoes": { "type": "string" },
+        "registroGeral": { "type": "string" },
+        "pontosPositivos": { "type": "array", "items": { "type": "object" } },
+        "pontosAtencao": { "type": "array", "items": { "type": "object" } },
+        "estudantesDestaques": { "type": "array", "items": { "type": "object" } },
+        "estudantesAtencao": { "type": "array", "items": { "type": "object" } },
+        "acoesGerais": { "type": "array", "items": { "type": "object" } },
+        "acoesIndividuais": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["tutorEmail", "tema", "dataEncontro", "numeroEncontro", "alunosIds"]
+    },
+    "TutoringSchedule": {
+      "title": "Tutoring Schedule",
+      "description": "Sessão agendada de atendimento individual de tutoria",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentClass": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "type": { "type": "string", "enum": ["Ordinário Mensal", "Retorno Urgente", "Alinhamento de Notas", "Outros"] },
+        "status": { "type": "string", "enum": ["Agendado", "Realizado", "Cancelado", "Reagendado"] },
+        "agenda": { "type": "string" },
+        "tutorId": { "type": "string" },
+        "seriesId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "date", "startTime", "endTime", "type", "status", "tutorId"]
+    },
+    "GlobalCoordinator": {
+      "title": "Global Coordinator",
+      "description": "Vice-principals and coordinators granted global read-only access across all students.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "role": { "type": "string", "enum": ["vice_diretor", "coordenador"] },
+        "addedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "addedBy", "createdAt"]
+    },
+    "EmailConfig": {
+      "title": "Email Webhook Configuration",
+      "description": "Shared email webhook configuration for tutoring notifications.",
+      "type": "object",
+      "properties": {
+        "webhookUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["webhookUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/schedules/{scheduleId}": {
+      "schema": "TutoringSchedule",
+      "description": "Tutoring schedules and appointments"
+    },
+    "/collective_tutoring/{meetId}": {
+      "schema": "TutoriaColetiva",
+      "description": "Collective tutoring sessions"
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Main student profiles"
+    },
+    "/students/{studentId}/evolution/current": {
+      "schema": "TutoringEvolution",
+      "description": "Tutoring evolution state"
+    },
+    "/students/{studentId}/academic/current": {
+      "schema": "AcademicTracking",
+      "description": "Academic tracking data"
+    },
+    "/students/{studentId}/agreements/history": {
+      "schema": "AgreementHistory",
+      "description": "History of agreement logs"
+    },
+    "/students/{studentId}/accessLogs/{logId}": {
+      "schema": "AccessLog",
+      "description": "Family portal access logs"
+    },
+    "/user_access/{userId}": {
+      "schema": "UserAccess",
+      "description": "Access requests for non-professor domains"
+    },
+    "/global_coordinators/{coordEmail}": {
+      "schema": "GlobalCoordinator",
+      "description": "Global read-only permissions for vice-principals and coordinators"
+    },
+    "/settings/{settingId}": {
+      "schema": "EmailConfig",
+      "description": "Shared email notification webhook configuration"
+    }
+  }
+}
