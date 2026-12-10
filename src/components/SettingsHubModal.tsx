@@ -146,11 +146,6 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
     [accessSnap]
   );
 
-  const pendingAccessCount = useMemo(
-    () => accessRequests.filter((r) => r.status === 'pending').length,
-    [accessRequests]
-  );
-
   const handleExportRiskCsv = useCallback(async () => {
     const activeList = visibleStudents.filter(
       (s) => s.isArchived !== true && s.isActive !== false
@@ -342,8 +337,7 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
     {
       id: 'gestao',
       label: 'Gestão',
-      icon: <ShieldCheck size={15} />,
-      badge: isMaster && pendingAccessCount > 0 ? pendingAccessCount : undefined
+      icon: <ShieldCheck size={15} />
     }
   ];
 
@@ -767,24 +761,21 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                          <Shield size={16} className="text-amber-600 dark:text-amber-400" />
-                          <span>Solicitações de Acesso ({accessRequests.length})</span>
+                          <Shield size={16} className="text-emerald-600 dark:text-emerald-400" />
+                          <span>Acesso de Novos Usuários (Liberado)</span>
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Aprove ou recuse contas externas que solicitaram entrada no aplicativo.
+                          Qualquer conta (Google ou E-mail/Senha) entra automaticamente no primeiro acesso, sem aprovação manual.
                         </p>
                       </div>
-                      {pendingAccessCount > 0 && (
-                        <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-black text-rose-700 dark:text-rose-300">
-                          {pendingAccessCount} pendente{pendingAccessCount > 1 ? 's' : ''}
-                        </span>
-                      )}
                     </div>
 
                     {accessRequests.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 py-8 text-center text-slate-400 dark:text-slate-500">
-                        <Users size={28} className="mx-auto mb-2 opacity-50" />
-                        <p className="text-xs font-bold">Nenhuma solicitação de acesso registrada.</p>
+                      <div className="rounded-xl border border-dashed border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 py-5 px-4 text-center text-emerald-800 dark:text-emerald-300">
+                        <Users size={24} className="mx-auto mb-1.5 opacity-75" />
+                        <p className="text-xs font-bold">
+                          Primeiro cadastro liberado automaticamente para todos os domínios.
+                        </p>
                       </div>
                     ) : (
                       <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">

@@ -199,6 +199,11 @@ export const PROFESSOR_DOMAINS = [
   'servidor.educacao.sp.gov.br'
 ];
 
+export const GOOGLE_DOMAINS = [
+  'gmail.com',
+  'googlemail.com'
+];
+
 export const isMasterUser = (email: string | null | undefined) => {
   if (!email) return false;
   return MASTER_EMAILS.some(e => e.toLowerCase() === email.toLowerCase());
@@ -208,6 +213,25 @@ export const isProfessorDomain = (email: string | null | undefined) => {
   if (!email) return false;
   const domain = email.split('@')[1]?.toLowerCase();
   return PROFESSOR_DOMAINS.includes(domain);
+};
+
+export const isGoogleDomain = (email: string | null | undefined) => {
+  if (!email) return false;
+  const domain = normalizeEmail(email).split('@')[1] || '';
+  return GOOGLE_DOMAINS.includes(domain);
+};
+
+export const isGoogleLinkedUser = (
+  user: {
+    email?: string | null;
+    providerData?: Array<{ providerId?: string | null }> | null;
+  } | null | undefined
+): boolean => {
+  if (!user) return false;
+  const hasGoogleProvider = Boolean(
+    user.providerData?.some((provider) => provider?.providerId === 'google.com')
+  );
+  return hasGoogleProvider || isGoogleDomain(user.email);
 };
 
 export const isStudentAssociatedWithUser = (

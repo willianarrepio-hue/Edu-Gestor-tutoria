@@ -17,7 +17,6 @@ import {
   GraduationCap,
   ShieldAlert,
   CheckCircle2,
-  History,
   Mail,
   Lock,
   User as UserIcon,
@@ -442,7 +441,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   };
 
   const [userProfile, setUserProfile] = useState<{ status: 'pending' | 'approved' | 'rejected' } | null>(null);
-  const [profileLoading, setProfileLoading] = useState(false);
 
   const checkUserProfile = useCallback(async () => {
     if (!user?.email) return;
@@ -451,13 +449,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
     if (cached?.data) {
       setUserProfile(cached.data);
-      setProfileLoading(false);
     } else if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setUserProfile(null);
-      setProfileLoading(false);
       return;
-    } else {
-      setProfileLoading(true);
     }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -473,14 +467,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       } else {
         setUserProfile(null);
       }
-    } catch (e) {
+    } catch {
       if (cached?.data) {
         setUserProfile(cached.data);
-      } else {
-        handleFirestoreError(e, OperationType.GET, `user_access/${user.uid}`);
       }
-    } finally {
-      setProfileLoading(false);
     }
   }, [user]);
 
@@ -491,26 +481,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       setUserProfile(null);
     }
   }, [user, coordinatorLoading, isProf, isMaster, coordinatorProfile, checkUserProfile]);
-
-  const handleRequestAccess = async () => {
-    if (!user) return;
-    setProfileLoading(true);
-    try {
-      const payload = {
-        email: user.email,
-        name: user.displayName || cachedDisplayName || user.email?.split('@')[0] || 'Usuário',
-        status: 'pending' as const,
-        requestedAt: new Date().toISOString()
-      };
-      await safeSetDoc(doc(db, 'user_access', user.uid), payload, undefined, 'Solicitação de acesso');
-      setUserProfile({ status: 'pending' });
-      saveLocalCache(`edumanage_user_profile_${user.uid}`, { status: 'pending' });
-    } catch (e) {
-      handleFirestoreError(e, OperationType.WRITE, `user_access/${user.uid}`);
-    } finally {
-      setProfileLoading(false);
-    }
-  };
 
   const [isSigningIn, setIsSigningIn] = useState(false);
 
@@ -612,40 +582,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       } else {
         const cleanName = fullNameInput.trim();
         setCachedDisplayName(cleanName);
-        const cred = await registerWithEmail(cleanName, trimmedEmail, emailPasswordInput);
-
-        // Se o novo cadastro não pertencer aos domínios SP, registra solicitação pendente automática
-        // caso não esteja pré-cadastrado como Master ou Equipe Gestora
-        const lowerEmail = normalizeEmail(trimmedEmail);
-        if (!isMasterUser(lowerEmail) && !isProfessorDomain(lowerEmail)) {
-          let isPreRegisteredCoord = false;
-          try {
-            const coordDoc = await safeGetDoc(doc(db, 'global_coordinators', lowerEmail));
-            isPreRegisteredCoord = coordDoc.exists();
-          } catch {
-            isPreRegisteredCoord = false;
-          }
-          if (!isPreRegisteredCoord) {
-            try {
-              const pendingPayload = {
-                email: trimmedEmail,
-                name: cleanName,
-                status: 'pending' as const,
-                requestedAt: new Date().toISOString()
-              };
-              await safeSetDoc(
-                doc(db, 'user_access', cred.user.uid),
-                pendingPayload,
-                undefined,
-                'Solicitação automática de novo cadastro'
-              );
-              setUserProfile({ status: 'pending' });
-              saveLocalCache(`edumanage_user_profile_${cred.user.uid}`, { status: 'pending' });
-            } catch {
-              // Usuário poderá enviar manualmente pela tela de Acesso Restrito se falhar
-            }
-          }
-        }
+        await registerWithEmail(cleanName, trimmedEmail, emailPasswordInput);
       }
     } catch (err) {
       const mapped = mapEmailAuthError(err);
@@ -655,9 +592,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     }
   };
 
-  const hasAutoAccess = Boolean(user && (isMaster || isProf || coordinatorProfile));
+  const isExplicitlyRejected = userProfile?.status === 'rejected';
 
-  if (loading || (user && coordinatorLoading) || (profileLoading && !hasAutoAccess)) {
+  if (loading || (user && coordinatorLoading)) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="flex flex-col items-center gap-4">
@@ -1074,7 +1011,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
               {authMode === 'register' && (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Contas com domínio da rede SP têm liberação automática. Outros domínios são liberados após aprovação ou cadastro na Equipe Gestora.
+                  Qualquer conta criada com e-mail e senha ou via Google tem acesso imediato no primeiro cadastro, sem necessidade de aprovação manual.
                 </p>
               )}
 
@@ -1177,102 +1114,31 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     );
   }
 
-  // Handle unknown domains (não é Professor SP, não é Master e não é membro da Equipe Gestora)
-  if (user && !isProf && !isMaster && !coordinatorProfile && !isFamilyAuthenticated) {
-    if (!userProfile) {
-      return (
-        <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 px-4 py-8">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-10 shadow-xl border border-slate-200 dark:border-slate-800 text-center"
+  // Bloqueia apenas contas explicitamente recusadas pelo administrador Master
+  if (user && !isMaster && !coordinatorProfile && !isFamilyAuthenticated && isExplicitlyRejected) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 px-4 py-8">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-10 shadow-xl border border-slate-200 dark:border-slate-800 text-center"
+        >
+          <ShieldAlert size={48} className="mx-auto text-red-500 mb-6" />
+          <h2 className="text-xl font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight mb-2">
+            Acesso Negado
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mb-8 leading-relaxed">
+            Esta conta foi desativada pelo administrador. Entre em contato com a gestão da escola.
+          </p>
+          <button
+            onClick={() => auth.signOut()}
+            className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest hover:text-red-500 transition-colors underline cursor-pointer"
           >
-            <ShieldAlert size={48} className="mx-auto text-amber-500 mb-6" />
-            <h2 className="text-xl font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight mb-2">
-              Acesso Restrito
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mb-8 leading-relaxed">
-              Seu e-mail (<span className="text-slate-800 dark:text-slate-100 font-bold">{user.email}</span>) não pertence aos domínios da rede SP e ainda não está cadastrado na Equipe Gestora. Solicite liberação ao administrador Master.
-            </p>
-            <button
-              onClick={handleRequestAccess}
-              className="w-full bg-blue-600 text-white rounded-xl py-4 font-black shadow-lg hover:bg-blue-700 transition-all active:scale-95 cursor-pointer"
-            >
-              SOLICITAR ACESSO
-            </button>
-            <button
-              onClick={() => auth.signOut()}
-              className="mt-6 text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest hover:text-red-500 transition-colors cursor-pointer"
-            >
-              Sair da Conta
-            </button>
-          </motion.div>
-        </div>
-      );
-    }
-
-    if (userProfile.status === 'pending') {
-      return (
-        <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 px-4 py-8">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-10 shadow-xl border border-slate-200 dark:border-slate-800 text-center"
-          >
-            <div className="mx-auto w-16 h-16 bg-amber-50 dark:bg-amber-950/50 rounded-full flex items-center justify-center mb-6">
-              <History size={32} className="text-amber-500 animate-pulse" />
-            </div>
-            <h2 className="text-xl font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight mb-2">
-              Acesso Pendente
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mb-8 leading-relaxed">
-              Sua solicitação (<span className="font-bold text-slate-700 dark:text-slate-200">{user.email}</span>) está em análise pelo administrador Master. Caso você faça parte da Equipe Gestora, peça ao Master para cadastrá-la no painel inicial.
-            </p>
-            <button
-              onClick={async () => {
-                await checkCoordinatorAccess();
-                await checkUserProfile();
-              }}
-              className="w-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl py-4 font-black hover:bg-slate-200 dark:hover:bg-slate-700 transition-all mb-4 cursor-pointer"
-            >
-              ATUALIZAR STATUS
-            </button>
-            <button
-              onClick={() => auth.signOut()}
-              className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest hover:text-red-500 transition-colors cursor-pointer"
-            >
-              Sair da Conta
-            </button>
-          </motion.div>
-        </div>
-      );
-    }
-
-    if (userProfile.status === 'rejected') {
-      return (
-        <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 px-4 py-8">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-10 shadow-xl border border-slate-200 dark:border-slate-800 text-center"
-          >
-            <ShieldAlert size={48} className="mx-auto text-red-500 mb-6" />
-            <h2 className="text-xl font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight mb-2">
-              Acesso Negado
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mb-8 leading-relaxed">
-              Sua solicitação de acesso foi recusada. Entre em contato com a gestão da escola.
-            </p>
-            <button
-              onClick={() => auth.signOut()}
-              className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest hover:text-red-500 transition-colors underline cursor-pointer"
-            >
-              Fazer logout
-            </button>
-          </motion.div>
-        </div>
-      );
-    }
+            Fazer logout
+          </button>
+        </motion.div>
+      </div>
+    );
   }
 
   if (isFamilyAuthenticated && familyStudentId) {

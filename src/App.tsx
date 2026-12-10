@@ -1,12 +1,10 @@
 import React from 'react';
-import { collection, query, where } from 'firebase/firestore';
-import { useCollection } from 'react-firebase-hooks/firestore';
 import { AuthGate } from './components/AuthGate';
 import { StudentList } from './components/StudentList';
 import { StudentDetail } from './components/StudentDetail';
 import { StudentForm } from './components/StudentForm';
 import { Student } from './types';
-import { auth, db, logout } from './lib/firebase';
+import { auth, logout } from './lib/firebase';
 import { LogOut, BookOpen, Users, Calendar, LayoutDashboard, Settings } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { cn } from './lib/utils';
@@ -22,12 +20,10 @@ import { useDeviceMode } from './contexts/DeviceModeContext';
 
 interface SidebarUserFooterProps {
   onOpenSettings: () => void;
-  pendingAccessCount: number;
 }
 
 const SidebarUserFooter: React.FC<SidebarUserFooterProps> = ({
-  onOpenSettings,
-  pendingAccessCount
+  onOpenSettings
 }) => {
   const { displayName, userEmail, isGlobalCoordinator, isMaster, coordinatorProfile } = useAccess();
   const roleHint = isGlobalCoordinator
@@ -62,11 +58,6 @@ const SidebarUserFooter: React.FC<SidebarUserFooterProps> = ({
           aria-label="Abrir configurações"
         >
           <Settings size={16} />
-          {isMaster && pendingAccessCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-black text-white shadow-xs">
-              {pendingAccessCount}
-            </span>
-          )}
         </button>
         <button
           type="button"
@@ -84,7 +75,6 @@ const SidebarUserFooter: React.FC<SidebarUserFooterProps> = ({
 
 export default function App() {
   const { isMobileLayout, modePreference } = useDeviceMode();
-  const { isMaster } = useAccess();
   const [selectedStudent, setSelectedStudent] = React.useState<Student | null>(null);
   const [showForm, setShowForm] = React.useState(false);
   const [activeSection, setActiveSection] = React.useState<'individual' | 'coletiva' | 'agenda'>('individual');
@@ -95,13 +85,6 @@ export default function App() {
   const [dashboardRefreshTrigger, setDashboardRefreshTrigger] = React.useState(0);
   const [showSettingsModal, setShowSettingsModal] = React.useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = React.useState<SettingsTab>('aparencia');
-
-  const pendingAccessQuery =
-    isMaster && auth.currentUser
-      ? query(collection(db, 'user_access'), where('status', '==', 'pending'))
-      : null;
-  const [pendingAccessSnap] = useCollection(pendingAccessQuery);
-  const pendingAccessCount = pendingAccessSnap?.size || 0;
 
   const openSettings = React.useCallback((tab: SettingsTab = 'aparencia') => {
     setSettingsInitialTab(tab);
@@ -350,7 +333,6 @@ export default function App() {
                   <div className="border-t border-slate-100 dark:border-slate-800 p-4 shrink-0">
                     <SidebarUserFooter
                       onOpenSettings={() => openSettings('aparencia')}
-                      pendingAccessCount={pendingAccessCount}
                     />
                   </div>
 
@@ -468,9 +450,6 @@ export default function App() {
                       aria-label="Abrir configurações"
                     >
                       <Settings size={19} />
-                      {isMaster && pendingAccessCount > 0 && (
-                        <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-slate-900" />
-                      )}
                     </button>
                     <button
                       type="button"
