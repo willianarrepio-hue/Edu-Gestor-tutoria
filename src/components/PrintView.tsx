@@ -88,16 +88,25 @@ export const PrintView: React.FC = () => {
     <div className="p-8 bg-white min-h-screen font-sans text-slate-900 mx-auto max-w-[210mm]">
       {/* Document Header */}
       <div className="border-b-4 border-slate-900 pb-6 mb-8 flex justify-between items-start">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-8 h-8 bg-slate-900 rounded-lg" />
-            <h1 className="text-xl font-black uppercase tracking-tight">RELATÓRIO DE ACOMPANHAMENTO INDIVIDUAL</h1>
-          </div>
-          <h2 className="text-3xl font-black uppercase tracking-tighter text-blue-800">{currentStudent.name}</h2>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm font-bold text-slate-600">
-             <p className="flex items-center gap-1.5"><Calendar size={14} className="text-slate-400" /> Turma: <span className="text-slate-900">{currentStudent.class}</span></p>
-             <p className="flex items-center gap-1.5"><User size={14} className="text-slate-400" /> Tutor(a): <span className="text-slate-900">{currentStudent.tutorName}</span></p>
-             {currentStudent.tutorContact && <p className="flex items-center gap-1.5"><Phone size={14} className="text-slate-400" /> <span className="text-slate-900">{currentStudent.tutorContact}</span></p>}
+        <div className="flex-1 flex items-start gap-4">
+          {currentStudent.photoUrl ? (
+            <img 
+              src={currentStudent.photoUrl} 
+              alt={currentStudent.name} 
+              className="w-16 h-16 rounded-full object-cover border-2 border-slate-900 shrink-0 mt-1 shadow-sm" 
+            />
+          ) : null}
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-8 h-8 bg-slate-900 rounded-lg" />
+              <h1 className="text-xl font-black uppercase tracking-tight">RELATÓRIO DE ACOMPANHAMENTO INDIVIDUAL</h1>
+            </div>
+            <h2 className="text-3xl font-black uppercase tracking-tighter text-blue-800">{currentStudent.name}</h2>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm font-bold text-slate-600">
+               <p className="flex items-center gap-1.5"><Calendar size={14} className="text-slate-400" /> Turma: <span className="text-slate-900">{currentStudent.class}</span></p>
+               <p className="flex items-center gap-1.5"><User size={14} className="text-slate-400" /> Tutor(a): <span className="text-slate-900">{currentStudent.tutorName}</span></p>
+               {currentStudent.tutorContact && <p className="flex items-center gap-1.5"><Phone size={14} className="text-slate-400" /> <span className="text-slate-900">{currentStudent.tutorContact}</span></p>}
+            </div>
           </div>
         </div>
         <div className="text-right flex flex-col items-end">

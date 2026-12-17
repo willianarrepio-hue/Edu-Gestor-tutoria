@@ -43,7 +43,9 @@
             "lifeProject": { "type": "array", "items": { "type": "string" }, "description": "Projeto de Vida (1 a 4)" }
           }
         },
-        "familyPassword": { "type": "string", "description": "Senha para acesso da família" }
+        "familyPassword": { "type": "string", "description": "Senha para acesso da família" },
+        "photoUrl": { "type": "string", "description": "URL ou Data URI da foto do estudante" },
+        "attentionBorderColor": { "type": "string", "enum": ["none", "red", "yellow", "blue", "purple", "emerald"], "description": "Borda colorida de sinalização de atenção" }
       },
       "required": ["name", "class", "tutorId"]
     },

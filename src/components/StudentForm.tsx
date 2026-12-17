@@ -8,6 +8,7 @@ import { safeSetDoc, safeAddDoc } from '../lib/offlineSync';
 import { cn } from '../lib/utils';
 import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { extractValidEmails } from '../lib/notificationService';
+import { StudentPhotoManager } from './StudentPhotoManager';
 
 interface StudentFormProps {
   onClose: () => void;
@@ -227,6 +228,27 @@ export const StudentForm: React.FC<StudentFormProps> = ({ onClose, student }) =>
                 </div>
                 <div className={isMobileLayout ? '' : 'sm:col-span-2'}>
                   <Input label="Endereço Residencial" value={formData.address || ''} onChange={v => setFormData({ ...formData, address: v })} />
+                </div>
+                <div className={cn(isMobileLayout ? '' : 'sm:col-span-2', 'p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col items-center sm:items-start gap-2.5')}>
+                  <div>
+                    <label className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      Foto do Estudante e Ponto de Atenção
+                    </label>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Clique no avatar circular ou no ícone azul de câmera para tirar foto, carregar da galeria e escolher a borda de atenção.
+                    </p>
+                  </div>
+                  <div className="pt-1">
+                    <StudentPhotoManager
+                      photoUrl={formData.photoUrl}
+                      attentionBorderColor={formData.attentionBorderColor}
+                      studentName={formData.name || 'Novo Aluno'}
+                      size="lg"
+                      showAttentionBadge={true}
+                      onChangePhoto={url => setFormData({ ...formData, photoUrl: url })}
+                      onChangeBorderColor={col => setFormData({ ...formData, attentionBorderColor: col })}
+                    />
+                  </div>
                 </div>
                 <div className={isMobileLayout ? '' : 'sm:col-span-2'}>
                   <Input 

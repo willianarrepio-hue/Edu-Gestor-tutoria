@@ -37,6 +37,8 @@ export interface Student {
   passwordRecoveryRequested?: boolean;
   lastFamilyAccess?: string;
   createdBy?: string;
+  photoUrl?: string; // URL da foto do aluno (opcional)
+  attentionBorderColor?: 'none' | 'red' | 'yellow' | 'blue' | 'purple' | 'emerald'; // Borda colorida de ponto de atenção
 }
 
 export interface AccessLog {

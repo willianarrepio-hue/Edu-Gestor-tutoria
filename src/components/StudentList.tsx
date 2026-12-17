@@ -593,20 +593,60 @@ export const StudentList: React.FC<StudentListProps> = ({ onSelectStudent, onAdd
                   >
                     <div
                       className={cn(
-                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold transition-colors',
-                        selectedId === student.id
-                          ? 'bg-blue-600 text-white'
-                          : isArch
-                          ? 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'
+                        'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full overflow-hidden transition-all',
+                        student.attentionBorderColor === 'red' && 'ring-2 ring-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]',
+                        student.attentionBorderColor === 'yellow' && 'ring-2 ring-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.5)]',
+                        student.attentionBorderColor === 'purple' && 'ring-2 ring-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]',
+                        student.attentionBorderColor === 'blue' && 'ring-2 ring-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]',
+                        student.attentionBorderColor === 'emerald' && 'ring-2 ring-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]',
+                        !student.attentionBorderColor || student.attentionBorderColor === 'none' ? 'border border-slate-200 dark:border-slate-700' : ''
                       )}
+                      title={
+                        student.attentionBorderColor && student.attentionBorderColor !== 'none'
+                          ? `Atenção: ${student.attentionBorderColor.toUpperCase()}`
+                          : undefined
+                      }
                     >
-                      {student.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .join('')
-                        .slice(0, 2)
-                        .toUpperCase()}
+                      {student.photoUrl ? (
+                        <img 
+                          src={student.photoUrl} 
+                          alt={student.name}
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            // Fallback se a URL falhar
+                            (e.target as HTMLElement).style.display = 'none';
+                          }}
+                        />
+                      ) : null}
+                      {(!student.photoUrl || student.photoUrl.trim() === '') && (
+                        <div
+                          className={cn(
+                            'flex h-full w-full items-center justify-center text-xs font-bold transition-colors',
+                            selectedId === student.id
+                              ? 'bg-blue-600 text-white'
+                              : isArch
+                              ? 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'
+                          )}
+                        >
+                          {student.name
+                            .split(' ')
+                            .map((n) => n[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </div>
+                      )}
+                      {student.attentionBorderColor && student.attentionBorderColor !== 'none' && (
+                        <span className={cn(
+                          'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 shadow-2xs',
+                          student.attentionBorderColor === 'red' && 'bg-rose-500',
+                          student.attentionBorderColor === 'yellow' && 'bg-amber-400',
+                          student.attentionBorderColor === 'purple' && 'bg-purple-500',
+                          student.attentionBorderColor === 'blue' && 'bg-blue-500',
+                          student.attentionBorderColor === 'emerald' && 'bg-emerald-500'
+                        )} />
+                      )}
                     </div>
                     <div className="flex-1 overflow-hidden min-w-0 pr-5">
                       <div className="flex items-center gap-1.5">

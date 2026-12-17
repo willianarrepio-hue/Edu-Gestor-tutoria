@@ -94,6 +94,8 @@ import {
   extractValidEmails 
 } from '../lib/notificationService';
 import { generateTutoringEmailTemplate, EmailNotificationPayload } from '../lib/emailTemplate';
+import { StudentPhotoManager } from './StudentPhotoManager';
+import { ATTENTION_BORDER_CONFIG, AttentionBorderColor } from '../lib/imageUtils';
 
 interface StudentDetailProps {
   student: Student;
@@ -362,7 +364,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({ student, onBack, i
     parentEmails: student.parentEmails || [],
     parentEmailsInput: (student.parentEmails || []).join(', '),
     familyPassword: student.familyPassword || '',
-    familyAccessStatus: student.familyAccessStatus || 'approved'
+    familyAccessStatus: student.familyAccessStatus || 'approved',
+    photoUrl: student.photoUrl || '',
+    attentionBorderColor: (student.attentionBorderColor || 'none') as AttentionBorderColor
   });
 
   const resetProfileForm = () => {
@@ -391,7 +395,9 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({ student, onBack, i
       parentEmails: currentStudent.parentEmails || [],
       parentEmailsInput: (currentStudent.parentEmails || []).join(', '),
       familyPassword: currentStudent.familyPassword || '',
-      familyAccessStatus: currentStudent.familyAccessStatus || 'approved'
+      familyAccessStatus: currentStudent.familyAccessStatus || 'approved',
+      photoUrl: currentStudent.photoUrl || '',
+      attentionBorderColor: (currentStudent.attentionBorderColor || 'none') as AttentionBorderColor
     });
   };
 
@@ -474,6 +480,8 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({ student, onBack, i
         },
         familyPassword: profileForm.familyPassword,
         familyAccessStatus: profileForm.familyAccessStatus,
+        photoUrl: profileForm.photoUrl?.trim() ? profileForm.photoUrl : null,
+        attentionBorderColor: profileForm.attentionBorderColor || 'none',
         updatedAt: new Date().toISOString(),
       }));
       await safeSetDoc(
@@ -825,15 +833,50 @@ export const StudentDetail: React.FC<StudentDetailProps> = ({ student, onBack, i
           >
             <ArrowLeft size={20} />
           </button>
-          <div className={cn(
-            "w-11 h-11 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center text-base sm:text-2xl font-bold border shrink-0",
-            currentStudent.isArchived || currentStudent.isActive === false
-              ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
-              : "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
-          )}>
-            {profileForm.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+          {/* Avatar Interativo com Halo de Atenção e Botão de Câmera (Estilo Imagem 2) */}
+          <div className="shrink-0">
+            <StudentPhotoManager
+              photoUrl={isEditingProfile ? profileForm.photoUrl : currentStudent.photoUrl}
+              attentionBorderColor={((isEditingProfile ? profileForm.attentionBorderColor : currentStudent.attentionBorderColor) || 'none') as AttentionBorderColor}
+              studentName={isEditingProfile ? profileForm.name : currentStudent.name}
+              isReadOnly={!hasFullAccess}
+              size={isMobileLayout ? 'sm' : 'md'}
+              showAttentionBadge={false}
+              onChangePhoto={async (newPhotoUrl) => {
+                if (isEditingProfile) {
+                  setProfileForm((prev) => ({ ...prev, photoUrl: newPhotoUrl }));
+                } else if (hasFullAccess) {
+                  try {
+                    await safeSetDoc(
+                      doc(db, 'students', currentStudent.id),
+                      { photoUrl: newPhotoUrl || null, updatedAt: new Date().toISOString() },
+                      { merge: true },
+                      `Foto (${currentStudent.name})`
+                    );
+                  } catch (e) {
+                    handleFirestoreError(e, OperationType.WRITE, `students/${currentStudent.id}`);
+                  }
+                }
+              }}
+              onChangeBorderColor={async (newColor) => {
+                if (isEditingProfile) {
+                  setProfileForm((prev) => ({ ...prev, attentionBorderColor: newColor }));
+                } else if (hasFullAccess) {
+                  try {
+                    await safeSetDoc(
+                      doc(db, 'students', currentStudent.id),
+                      { attentionBorderColor: newColor, updatedAt: new Date().toISOString() },
+                      { merge: true },
+                      `Borda de Atenção (${currentStudent.name})`
+                    );
+                  } catch (e) {
+                    handleFirestoreError(e, OperationType.WRITE, `students/${currentStudent.id}`);
+                  }
+                }
+              }}
+            />
           </div>
-        <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0">
             {isEditingProfile ? (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -1661,6 +1704,21 @@ const PerfilBasic: React.FC<{
             parentEmails: extractValidEmails(v)
           })} 
         />
+        <div className="pt-2 flex flex-col items-center sm:items-start">
+          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">
+            Foto do Estudante e Ponto de Atenção
+          </label>
+          <StudentPhotoManager
+            photoUrl={isEditing ? form.photoUrl : student.photoUrl}
+            attentionBorderColor={(isEditing ? form.attentionBorderColor : student.attentionBorderColor) || 'none'}
+            studentName={isEditing ? form.name : student.name}
+            isReadOnly={!isEditing}
+            size="lg"
+            showAttentionBadge={true}
+            onChangePhoto={url => onChange({ ...form, photoUrl: url })}
+            onChangeBorderColor={col => onChange({ ...form, attentionBorderColor: col })}
+          />
+        </div>
       </div>
     </div>
     <div className="pt-6 border-t border-slate-100 dark:border-slate-800">
