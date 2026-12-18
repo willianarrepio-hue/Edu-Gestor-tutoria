@@ -7,7 +7,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
-  const rawBase = process.env.VITE_BASE_PATH || env.VITE_BASE_PATH || '/';
+  const baseArgIndex = process.argv.findIndex((arg) => arg === '--base' || arg.startsWith('--base='));
+  let cliBase = '';
+  if (baseArgIndex !== -1) {
+    const arg = process.argv[baseArgIndex];
+    cliBase = arg.startsWith('--base=') ? arg.slice('--base='.length) : (process.argv[baseArgIndex + 1] || '');
+  }
+  const rawBase = cliBase || process.env.VITE_BASE_PATH || env.VITE_BASE_PATH || '/';
   const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   return {
     base: basePath,
